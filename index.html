@@ -48,6 +48,8 @@ header span{color:var(--soft);font-size:15px;margin-left:auto;text-align:right}
 .garden p{margin:0 0 6px}
 .linkbtn{background:none;border:0;padding:6px 0;min-height:44px;color:var(--car);font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 .practices{padding-block:8px 40px}
+.ico svg.mini{width:26px;height:34px}
+.lib{border-top:1px solid var(--line);padding-top:32px}
 .practices h2{margin-bottom:6px}
 .list{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--line)}
 .list button{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:16px;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:18px 4px}
@@ -178,9 +180,11 @@ mark.kw{background:none;color:inherit;border-bottom:2px solid var(--sage);paddin
 
 <script>
 {
-/* ===== CONTEÚDO DO CICLO: troque este bloco a cada warm-up ===== */
-const WEEK = {
+/* ===== CONTEÚDO: um bloco por encontro. Para um encontro novo, ACRESCENTE um bloco no fim da lista (o último é o encontro atual; os anteriores vão para a Biblioteca) ===== */
+const WEEKS = [
+{
  id: "2026-22",
+ released: "2026-12-08",
  level: "Multilevel",
  meeting: "Meeting 22 · 08/12/2026",
  title: "Beyond Goals: How Do You Want to Live in 2027?",
@@ -303,8 +307,11 @@ const WEEK = {
    "Imagine yourself at the end of 2027. What would make you feel fulfilled?"
   ]
  }
-};
+}
+];
 /* ===== fim do conteúdo ===== */
+const CURRENT=WEEKS[WEEKS.length-1];
+let WEEK=CURRENT;
 
 const YEAR_MEETINGS=22;
 const $=s=>document.querySelector(s);
@@ -316,11 +323,15 @@ let S={cycles:{},cards:{},prefs:{}};
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
 S.prefs=S.prefs||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* Biblioteca: cada aluna vê só os textos a partir do encontro em que começou a usar o app */
+if(!S.since){S.since=Object.keys(S.cycles).length?WEEKS[0].released:CURRENT.released;save()}
+const library=()=>WEEKS.filter(w=>w!==CURRENT&&(w.released>=S.since||S.cycles[w.id])).reverse();
+const setLabel=()=>{$('#cycle').textContent=WEEK.level+' · '+WEEK.meeting};
 const cyc=()=>{const c=S.cycles[WEEK.id]||(S.cycles[WEEK.id]={done:{}});c.title=WEEK.title;c.meeting=WEEK.meeting;c.words=c.words||[];return c};
 const leavesOf=c=>Object.keys(c?.done||{}).length;
 const dayNum=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
 
-$('#cycle').textContent=WEEK.level+' · '+WEEK.meeting;
+setLabel();
 
 /* ===== voz: escolhe a voz em inglês mais natural do aparelho ===== */
 const SS=window.speechSynthesis;
@@ -382,6 +393,11 @@ function branch(n,cls){
 const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 const pagesDone=()=>Object.values(S.cycles).filter(c=>leavesOf(c)>0||c.take).length;
 
+function libHTML(){
+ const L=library();if(!L.length)return '';
+ return `<section class="wrap practices lib"><h2 data-pt="Biblioteca">Library</h2><p class="muted" data-pt="Os warm-ups dos encontros anteriores, desde que você chegou. Volte a qualquer um quando quiser.">The warm-ups from earlier meetings, since you joined. Go back to any of them whenever you like.</p>
+ <ul class="list">${(WEEK===CURRENT?[]:[CURRENT]).concat(L.filter(w=>w!==WEEK)).map(w=>`<li><button data-lib="${w.id}"><span class="ico">${branch(leavesOf(S.cycles[w.id]),'mini')}</span><span><strong>${esc(w.title)}</strong><em>${w===CURRENT?'<span data-pt="Encontro atual">This meeting</span>':esc(w.meeting)}</em></span><span class="time">${leavesOf(S.cycles[w.id])}/5</span></button></li>`).join('')}</ul></section>`;
+}
 function home(){
  hush();stopPlayer();
  const c=cyc();const n=leavesOf(c);
@@ -391,7 +407,7 @@ function home(){
  app.innerHTML=`
  <section class="wrap hero">
   <div>
-   <div class="kicker" data-pt="Bom dia / boa tarde / boa noite! Warm-up deste encontro">${greet()}! This meeting’s warm-up</div>
+   ${WEEK===CURRENT?`<div class="kicker" data-pt="Bom dia / boa tarde / boa noite! Warm-up deste encontro">${greet()}! This meeting’s warm-up</div>`:`<button class="linkbtn" data-lib="${CURRENT.id}" data-pt="Voltar ao texto deste encontro">← Back to this meeting’s text</button><div class="kicker" data-pt="Da sua biblioteca · ${esc(WEEK.meeting)}">From your library · ${esc(WEEK.meeting)}</div>`}
    <h1>${esc(WEEK.title)}</h1>
    <p class="muted" style="margin-top:14px" data-pt="Escolha uma prática curtinha, quando der vontade. Não existe atraso aqui.">Choose a short practice whenever you feel like it. There is no such thing as “behind” here.</p>
    <div class="garden">${branch(n)}<div><p><strong data-pt="O raminho deste encontro">This meeting’s branch</strong></p><p class="small muted" data-pt="${msg[1]}">${msg[0]}</p><button class="linkbtn" data-go="book" data-pt="Abrir meu caderno · ${pagesDone()} de ${YEAR_MEETINGS} páginas">Open my notebook · ${pagesDone()} of ${YEAR_MEETINGS} pages</button></div></div>
@@ -403,7 +419,7 @@ function home(){
   <p class="muted" data-pt="Faça uma, faça todas, ou só volte quando quiser.">Do one, do them all, or just come back whenever you want.</p>
   <ul class="list">${PRACTICES.map(p=>`<li><button data-go="${p.id}"><span class="ico">${ICON[p.id]}</span><span><strong data-pt="${p.tp}">${p.t}</strong><em data-pt="${p.dp}">${p.d}</em></span><span class="time">${c.done[p.id]?'<span class="done-tag" data-pt="feito">done ✓</span>':p.min}</span></button></li>`).join('')}</ul>
  </section>
- <section class="quote"><div class="wrap"><p data-pt="${esc(WEEK.quotePt)}">“${esc(WEEK.quote)}”</p></div></section>`;
+ <section class="quote"><div class="wrap"><p data-pt="${esc(WEEK.quotePt)}">“${esc(WEEK.quote)}”</p></div></section>${libHTML()}`;
  scrollTo(0,0);
 }
 
@@ -734,6 +750,7 @@ document.addEventListener('pointerup',e=>{
 });
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){stopPlayer();VIEWS[g.dataset.go]();return}
+ const lb=e.target.closest('[data-lib]');if(lb){stopPlayer();WEEK=WEEKS.find(w=>w.id===lb.dataset.lib)||CURRENT;setLabel();home();return}
  const f=e.target.closest('[data-finish]');if(f)finish(f.dataset.finish,[]);
 });
 home();
