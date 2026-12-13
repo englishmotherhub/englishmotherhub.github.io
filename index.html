@@ -48,6 +48,9 @@ header span{color:var(--soft);font-size:15px;margin-left:auto;text-align:right}
 .garden p{margin:0 0 6px}
 .linkbtn{background:none;border:0;padding:6px 0;min-height:44px;color:var(--car);font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 .practices{padding-block:8px 40px}
+.linkbtn.cloud{display:block;color:var(--deep);font-weight:400;text-decoration:none;font-size:14px}
+.acct form{flex-wrap:wrap;gap:10px;margin:14px 0}.acct input[type=email]{flex:1 1 220px;min-height:48px;font:17px Lato,system-ui,sans-serif;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink)}
+.privacy{margin-top:34px;padding:20px;border-radius:18px;background:var(--sageL)}.privacy ul{margin:10px 0 0 18px}.privacy li{margin:6px 0;font-size:15px}
 .ico svg.mini{width:26px;height:34px}
 .lib{border-top:1px solid var(--line);padding-top:32px}
 .practices h2{margin-bottom:6px}
@@ -176,7 +179,7 @@ mark.kw{background:none;color:inherit;border-bottom:2px solid var(--sage);paddin
 </header>
 <p class="wrap hintpt" data-pt="Toque duas vezes em qualquer texto para ver em português.">Double-tap any text to see it in Portuguese.</p>
 <main id="app"></main>
-<footer class="wrap"><span data-pt="English Mother Hub · prática leve, no seu tempo. Por enquanto, seu progresso e seu caderno ficam salvos só neste aparelho.">English Mother Hub · light practice, in your own time. For now, your progress and notebook are saved on this device only.</span></footer>
+<footer class="wrap"><span data-pt="English Mother Hub · prática leve, no seu tempo. Seu progresso fica salvo neste aparelho e, se você entrar, na sua conta.">English Mother Hub · light practice, in your own time. Your progress is saved on this device and, if you sign in, in your account. <button class="linkbtn" data-go="account" data-pt="Privacidade">Privacy</button></span></footer>
 
 <script>
 {
@@ -322,7 +325,20 @@ const KEY='emh-practice';
 let S={cycles:{},cards:{},prefs:{}};
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
 S.prefs=S.prefs||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};window.EMHCloud?.push()};
+/* nuvem: junta o que está na conta com o que está neste aparelho, sem perder nada */
+function mergeState(R){
+ R=R||{};const rc=R.cycles||{};
+ for(const id in rc){const r=rc[id],l=S.cycles[id];
+  if(!l){S.cycles[id]=r;continue}
+  l.done=Object.assign({},r.done||{},l.done||{});
+  if(!l.take&&r.take)l.take=r.take;if(!l.feel&&r.feel)l.feel=r.feel;
+  l.words=[...new Set([...(r.words||[]),...(l.words||[])])];}
+ const rk=R.cards||{};for(const w in rk){const l=S.cards[w],r=rk[w];if(!l||(r.box||0)>(l.box||0))S.cards[w]=r}
+ S.prefs=Object.assign({},R.prefs||{},S.prefs||{});
+ if(R.since&&(!S.since||R.since<S.since))S.since=R.since;
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
 /* Biblioteca: cada aluna vê só os textos a partir do encontro em que começou a usar o app */
 if(!S.since){S.since=Object.keys(S.cycles).length?WEEKS[0].released:CURRENT.released;save()}
 const library=()=>WEEKS.filter(w=>w!==CURRENT&&(w.released>=S.since||S.cycles[w.id])).reverse();
@@ -393,6 +409,43 @@ function branch(n,cls){
 const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 const pagesDone=()=>Object.values(S.cycles).filter(c=>leavesOf(c)>0||c.take).length;
 
+function cloudLine(){
+ const C=window.EMHCloud,u=C?.user();
+ return u?`<button class="linkbtn cloud" data-go="account" data-pt="Caderno salvo na sua conta">☁ Notebook saved in your account</button>`
+  :`<button class="linkbtn cloud" data-go="account" data-pt="Guarde seu caderno: entre com seu e-mail">☁ Keep your notebook safe: sign in with your email</button>`;
+}
+function account(){
+ hush();stopPlayer();view='account';
+ const C=window.EMHCloud,u=C?.user();
+ const priv=`<section class="privacy"><h3 data-pt="Sua privacidade">Your privacy</h3><ul>
+  <li data-pt="O que guardamos: seu e-mail, as frases do seu caderno e o seu progresso nas práticas.">What we save: your email, the sentences in your notebook and your progress in the practices.</li>
+  <li data-pt="Onde: nos servidores do Google Firebase em São Paulo, Brasil.">Where: on Google Firebase servers in São Paulo, Brazil.</li>
+  <li data-pt="Para quê: só para você não perder nada se trocar ou perder o celular.">Why: only so you don't lose anything if you change or lose your phone.</li>
+  <li data-pt="Quem vê: só você. As professoras não leem o seu caderno. Não compartilhamos nem vendemos seus dados.">Who sees it: only you. The teachers do not read your notebook. We never share or sell your data.</li>
+  <li data-pt="Ao salvar uma frase, ela é enviada ao LanguageTool, um corretor gratuito, só para conferir a ortografia.">When you save a sentence, it is sent to LanguageTool, a free spell checker, only to check the spelling.</li>
+  <li data-pt="Você pode apagar tudo quando quiser, com o botão nesta página. Dúvidas? Fale com a gente pelo WhatsApp.">You can delete everything whenever you want, with the button on this page. Questions? Talk to us on <a href="https://wa.me/5547999117665" target="_blank" rel="noopener">WhatsApp</a>.</li></ul></section>`;
+ let body;
+ if(!C) body=`<p class="muted" data-pt="Não foi possível conectar agora. Confira a internet e tente de novo.">We couldn't connect right now. Check your internet and try again.</p>`;
+ else if(C.linkPending) body=`<p data-pt="Para terminar de entrar, digite o mesmo e-mail que você usou.">To finish signing in, type the same email you used.</p>
+  <form id="fin" class="row"><input id="em" type="email" required autocomplete="email" placeholder="you@email.com"><button class="btn" data-pt="Entrar">Sign in</button></form><p id="msg" class="small muted"></p>`;
+ else if(u) body=`<p data-pt="Seu caderno, seus raminhos e sua biblioteca estão salvos na sua conta. Se trocar de celular, é só entrar de novo com este e-mail.">Your notebook, branches and library are saved in your account. If you change phones, just sign in again with this email.</p>
+  <p><strong>${esc(C.email())}</strong></p><div class="row"><button class="btn ghost" id="out" data-pt="Sair">Sign out</button></div>`;
+ else body=`<p data-pt="Entre com seu e-mail para guardar seu caderno, seus raminhos e sua biblioteca. Se trocar ou perder o celular, é só entrar de novo. Não precisa de senha.">Sign in with your email to keep your notebook, branches and library safe. If you change or lose your phone, just sign in again. No password needed.</p>
+  <form id="snd" class="row"><input id="em" type="email" required autocomplete="email" placeholder="you@email.com"><button class="btn" data-pt="Me mande o link">Send me the link</button></form><p id="msg" class="small muted"></p>`;
+ app.innerHTML=`<section class="wrap view acct"><button class="back" data-go="home" data-pt="Voltar">← Back</button><h2 data-pt="Minha conta">My account</h2>${body}${priv}
+  ${u?`<p><button class="linkbtn" id="del" data-pt="Apagar minha conta e meus dados">Delete my account and data</button></p>`:''}</section>`;
+ scrollTo(0,0);
+ const msg=t=>{const m=$('#msg');if(m){m.textContent=t[0];m.dataset.pt=t[1]}};
+ $('#snd')?.addEventListener('submit',async e=>{e.preventDefault();const em=$('#em').value.trim();msg(['Sending…','Enviando…']);
+  try{await C.sendLink(em);msg(['Done! Check your email (and the spam folder) and tap the link. Open it on this phone.','Pronto! Veja seu e-mail (e a caixa de spam) e toque no link. Abra neste celular.'])}
+  catch(err){msg(['Something went wrong. Check the email and try again.','Algo deu errado. Confira o e-mail e tente de novo.'])}});
+ $('#fin')?.addEventListener('submit',async e=>{e.preventDefault();msg(['Signing in…','Entrando…']);
+  try{await C.finishLink($('#em').value.trim())}catch(err){msg(['This link has expired or the email is different. Ask for a new link.','Este link expirou ou o e-mail é diferente. Peça um link novo.'])}});
+ $('#out')?.addEventListener('click',async()=>{await C.logout()});
+ $('#del')?.addEventListener('click',async()=>{const b=$('#del');
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete everything from your account';b.dataset.pt='Toque de novo para apagar tudo da sua conta';return}
+  try{await C.deleteAll();account()}catch(err){b.textContent='For safety, sign out, sign in again and then delete.';b.dataset.pt='Por segurança, saia, entre de novo e depois apague.'}});
+}
 function libHTML(){
  const L=library();if(!L.length)return '';
  return `<section class="wrap practices lib"><h2 data-pt="Biblioteca">Library</h2><p class="muted" data-pt="Os warm-ups dos encontros anteriores, desde que você chegou. Volte a qualquer um quando quiser.">The warm-ups from earlier meetings, since you joined. Go back to any of them whenever you like.</p>
@@ -410,7 +463,7 @@ function home(){
    ${WEEK===CURRENT?`<div class="kicker" data-pt="Bom dia / boa tarde / boa noite! Warm-up deste encontro">${greet()}! This meeting’s warm-up</div>`:`<button class="linkbtn" data-lib="${CURRENT.id}" data-pt="Voltar ao texto deste encontro">← Back to this meeting’s text</button><div class="kicker" data-pt="Da sua biblioteca · ${esc(WEEK.meeting)}">From your library · ${esc(WEEK.meeting)}</div>`}
    <h1>${esc(WEEK.title)}</h1>
    <p class="muted" style="margin-top:14px" data-pt="Escolha uma prática curtinha, quando der vontade. Não existe atraso aqui.">Choose a short practice whenever you feel like it. There is no such thing as “behind” here.</p>
-   <div class="garden">${branch(n)}<div><p><strong data-pt="O raminho deste encontro">This meeting’s branch</strong></p><p class="small muted" data-pt="${msg[1]}">${msg[0]}</p><button class="linkbtn" data-go="book" data-pt="Abrir meu caderno · ${pagesDone()} de ${YEAR_MEETINGS} páginas">Open my notebook · ${pagesDone()} of ${YEAR_MEETINGS} pages</button></div></div>
+   <div class="garden">${branch(n)}<div><p><strong data-pt="O raminho deste encontro">This meeting’s branch</strong></p><p class="small muted" data-pt="${msg[1]}">${msg[0]}</p><button class="linkbtn" data-go="book" data-pt="Abrir meu caderno · ${pagesDone()} de ${YEAR_MEETINGS} páginas">Open my notebook · ${pagesDone()} of ${YEAR_MEETINGS} pages</button>${cloudLine()}</div></div>
   </div>
   <div class="photo"><img src="capa.jpg" alt="A cup of tea, a green branch and a notebook on a table"></div>
  </section>
@@ -737,7 +790,9 @@ function finish(id,learned,isTake){
  scrollTo(0,0);
 }
 
-const VIEWS={home,listen,words,gaps,speak:speakView,moment,book};
+const VIEWS={home,listen,words,gaps,speak:speakView,moment,book,account};
+let view='home';
+window.EMH={get S(){return S},merge:mergeState,refresh(force){if(force)return account();if(view==='home')home();else if(view==='account')account()}};
 /* no celular (sem cursor): tocar num texto mostra a tradução */
 /* dois cliques ou dois toques num texto mostram/escondem a tradução */
 let lastT=null,lastAt=0;
@@ -749,12 +804,13 @@ document.addEventListener('pointerup',e=>{
  lastT=t;lastAt=now;
 });
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go]');if(g){stopPlayer();VIEWS[g.dataset.go]();return}
+ const g=e.target.closest('[data-go]');if(g){stopPlayer();view=g.dataset.go;VIEWS[view]();return}
  const lb=e.target.closest('[data-lib]');if(lb){stopPlayer();WEEK=WEEKS.find(w=>w.id===lb.dataset.lib)||CURRENT;setLabel();home();return}
  const f=e.target.closest('[data-finish]');if(f)finish(f.dataset.finish,[]);
 });
 home();
 }
 </script>
+<script src="cloud.js" defer></script>
 </body>
 </html>
