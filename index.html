@@ -48,6 +48,7 @@ header span{color:var(--soft);font-size:15px;margin-left:auto;text-align:right}
 .garden p{margin:0 0 6px}
 .linkbtn{background:none;border:0;padding:6px 0;min-height:44px;color:var(--car);font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 .practices{padding-block:8px 40px}
+.pvbar{background:var(--car);color:var(--onC);padding:10px 16px;font-size:14px;text-align:center}.pvbar a{color:inherit;font-weight:700}
 .linkbtn.cloud{display:block;color:var(--deep);font-weight:400;text-decoration:none;font-size:14px}
 .acct form{flex-wrap:wrap;gap:10px;margin:14px 0}.acct input[type=email]{flex:1 1 220px;min-height:48px;font:17px Lato,system-ui,sans-serif;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink)}
 .privacy{margin-top:34px;padding:20px;border-radius:18px;background:var(--sageL)}.privacy ul{margin:10px 0 0 18px}.privacy li{margin:6px 0;font-size:15px}
@@ -178,6 +179,7 @@ mark.kw{background:none;color:inherit;border-bottom:2px solid var(--sage);paddin
  <span id="cycle"></span>
 </header>
 <p class="wrap hintpt" data-pt="Toque duas vezes em qualquer texto para ver em português.">Double-tap any text to see it in Portuguese.</p>
+<div id="pvbar" class="pvbar" hidden>Prévia: você está vendo os textos ainda não liberados. As alunas não veem. <a href="?preview=off">Sair da prévia</a></div>
 <main id="app"></main>
 <footer class="wrap"><span data-pt="English Mother Hub · prática leve, no seu tempo. Seu progresso fica salvo neste aparelho e, se você entrar, na sua conta.">English Mother Hub · light practice, in your own time. Your progress is saved on this device and, if you sign in, in your account. <button class="linkbtn" data-go="account" data-pt="Privacidade">Privacy</button></span></footer>
 
@@ -313,7 +315,13 @@ const WEEKS = [
 }
 ];
 /* ===== fim do conteúdo ===== */
-const CURRENT=WEEKS[WEEKS.length-1];
+/* Prévia: um bloco com draft: true só aparece para quem abriu o link de prévia (?preview=CHAVE). Para liberar para todas, apague a linha draft e ponha released = data de hoje. */
+const PREVIEW=(()=>{try{const q=new URLSearchParams(location.search).get('preview');
+ if(q==='emh-5ac2dd5f')localStorage.setItem('emh-preview','1');if(q==='off')localStorage.removeItem('emh-preview');
+ if(q)history.replaceState(null,'',location.pathname);return localStorage.getItem('emh-preview')==='1'}catch(e){return false}})();
+const PUBLISHED=WEEKS.filter(w=>!w.draft);
+const VISIBLE=PREVIEW?WEEKS:PUBLISHED;
+const CURRENT=VISIBLE[VISIBLE.length-1];
 let WEEK=CURRENT;
 
 const YEAR_MEETINGS=22;
@@ -340,8 +348,8 @@ function mergeState(R){
  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 }
 /* Biblioteca: cada aluna vê só os textos a partir do encontro em que começou a usar o app */
-if(!S.since){S.since=Object.keys(S.cycles).length?WEEKS[0].released:CURRENT.released;save()}
-const library=()=>WEEKS.filter(w=>w!==CURRENT&&(w.released>=S.since||S.cycles[w.id])).reverse();
+if(!S.since){S.since=Object.keys(S.cycles).length?WEEKS[0].released:PUBLISHED[PUBLISHED.length-1].released;save()}
+const library=()=>VISIBLE.filter(w=>w!==CURRENT&&(w.released>=S.since||S.cycles[w.id])).reverse();
 const setLabel=()=>{$('#cycle').textContent=WEEK.level+' · '+WEEK.meeting};
 const cyc=()=>{const c=S.cycles[WEEK.id]||(S.cycles[WEEK.id]={done:{}});c.title=WEEK.title;c.meeting=WEEK.meeting;c.words=c.words||[];return c};
 const leavesOf=c=>Object.keys(c?.done||{}).length;
@@ -805,9 +813,10 @@ document.addEventListener('pointerup',e=>{
 });
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){stopPlayer();view=g.dataset.go;VIEWS[view]();return}
- const lb=e.target.closest('[data-lib]');if(lb){stopPlayer();WEEK=WEEKS.find(w=>w.id===lb.dataset.lib)||CURRENT;setLabel();home();return}
+ const lb=e.target.closest('[data-lib]');if(lb){stopPlayer();WEEK=VISIBLE.find(w=>w.id===lb.dataset.lib)||CURRENT;setLabel();home();return}
  const f=e.target.closest('[data-finish]');if(f)finish(f.dataset.finish,[]);
 });
+if(PREVIEW)$('#pvbar').hidden=false;
 home();
 }
 </script>
